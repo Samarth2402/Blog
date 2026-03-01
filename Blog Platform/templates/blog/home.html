@@ -1,0 +1,210 @@
+{% extends 'base.html' %}
+{% block title %}BlogHub - Share Your Stories{% endblock %}
+{% block content %}
+
+<!-- HERO SEARCH -->
+<div class="hero-search">
+  <div class="container">
+    <div class="row align-items-center">
+      <div class="col-lg-7">
+        <h1>Discover Stories That Matter</h1>
+        <p style="opacity:0.85;font-size:1.1rem;">Read, write, and connect with writers around the world.</p>
+        <form method="GET" action="{% url 'home' %}" class="mt-3">
+          <div class="input-group input-group-lg">
+            <input type="text" name="q" class="form-control search-box" placeholder="Search posts, authors, tags..." value="{{ search_query }}">
+            {% if category_filter %}<input type="hidden" name="category" value="{{ category_filter }}">{% endif %}
+            {% if tag_filter %}<input type="hidden" name="tag" value="{{ tag_filter }}">{% endif %}
+            <button class="btn btn-light fw-bold px-4" type="submit"><i class="fas fa-search me-2"></i>Search</button>
+          </div>
+        </form>
+      </div>
+      <div class="col-lg-5 mt-4 mt-lg-0 d-none d-lg-block text-end">
+        {% if user.is_authenticated %}
+        <a href="{% url 'create-post' %}" class="btn btn-light btn-lg fw-bold">
+          <i class="fas fa-plus-circle me-2"></i>Write a Post
+        </a>
+        {% else %}
+        <a href="{% url 'register' %}" class="btn btn-light btn-lg fw-bold me-2">Get Started</a>
+        <a href="{% url 'login' %}" style="color:rgba(255,255,255,0.9);text-decoration:underline;">Already a member?</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="container py-4">
+  <div class="row g-4">
+    <!-- MAIN CONTENT -->
+    <div class="col-lg-8">
+      <!-- FILTER BAR -->
+      <form method="GET" action="{% url 'home' %}" id="filterForm">
+        {% if search_query %}<input type="hidden" name="q" value="{{ search_query }}">{% endif %}
+        <div class="filter-bar">
+          <div class="d-flex align-items-center gap-2 flex-grow-1 flex-wrap">
+            <span class="text-muted small fw-semibold"><i class="fas fa-filter me-1"></i>Filter:</span>
+            <select name="category" class="form-select form-select-sm" onchange="document.getElementById('filterForm').submit()" style="width:auto;">
+              <option value="">All Categories</option>
+              {% for cat in categories %}
+              <option value="{{ cat.slug }}" {% if category_filter == cat.slug %}selected{% endif %}>{{ cat.name }}</option>
+              {% endfor %}
+            </select>
+            <select name="sort" class="form-select form-select-sm" onchange="document.getElementById('filterForm').submit()" style="width:auto;">
+              <option value="newest" {% if sort_by == 'newest' %}selected{% endif %}>Newest</option>
+              <option value="oldest" {% if sort_by == 'oldest' %}selected{% endif %}>Oldest</option>
+              <option value="most_viewed" {% if sort_by == 'most_viewed' %}selected{% endif %}>Most Viewed</option>
+              <option value="most_liked" {% if sort_by == 'most_liked' %}selected{% endif %}>Most Liked</option>
+            </select>
+            {% if search_query or category_filter or tag_filter %}
+            <a href="{% url 'home' %}" class="btn btn-sm btn-outline-secondary"><i class="fas fa-times me-1"></i>Clear</a>
+            {% endif %}
+          </div>
+          {% if search_query %}
+          <span class="text-muted small">Results for "<strong>{{ search_query }}</strong>"</span>
+          {% endif %}
+        </div>
+      </form>
+
+      <!-- TAGS HORIZONTAL SCROLL -->
+      <div class="d-flex gap-2 mb-3 flex-wrap">
+        <a href="{% url 'home' %}{% if search_query %}?q={{ search_query }}{% endif %}" class="badge-tag text-decoration-none {% if not tag_filter %}fw-bold{% endif %}" style="color:var(--primary);">All</a>
+        {% for tag in all_tags %}
+        <a href="?{% if search_query %}q={{ search_query }}&{% endif %}tag={{ tag.slug }}" class="badge-tag text-decoration-none {% if tag_filter == tag.slug %}fw-bold{% endif %}" style="color:var(--primary);">#{{ tag.name }}</a>
+        {% endfor %}
+      </div>
+
+      <!-- POSTS GRID -->
+      {% if posts %}
+      <div class="row row-cols-1 row-cols-md-2 g-4">
+        {% for post in posts %}
+        <div class="col">
+          <div class="card post-card h-100">
+            <div class="overflow-hidden" style="height:200px;">
+              {% if post.featured_image %}
+              <img src="{{ post.featured_image.url }}" class="w-100 h-100 post-card-img" alt="{{ post.title }}">
+              {% else %}
+              <div class="w-100 h-100 d-flex align-items-center justify-content-center" style="background:linear-gradient(135deg,#6366f1,#8b5cf6);">
+                <i class="fas fa-newspaper fa-3x text-white opacity-50"></i>
+              </div>
+              {% endif %}
+            </div>
+            <div class="card-body d-flex flex-column">
+              {% if post.category %}
+              <a href="{% url 'category-posts' post.category.slug %}" class="badge-category text-decoration-none mb-2 d-inline-block" style="width:fit-content;">{{ post.category.name }}</a>
+              {% endif %}
+              <h5 class="card-title mb-2">
+                <a href="{% url 'post-detail' post.slug %}" class="text-decoration-none" style="color:var(--text);">{{ post.title }}</a>
+              </h5>
+              {% if post.excerpt %}
+              <p class="text-muted small flex-grow-1" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">{{ post.excerpt }}</p>
+              {% endif %}
+              <div class="d-flex align-items-center gap-2 mt-3 flex-wrap">
+                <a href="{% url 'author-profile' post.author.username %}" class="d-flex align-items-center gap-2 text-decoration-none">
+                  {% if post.author.profile.profile_picture %}
+                  <img src="{{ post.author.profile.profile_picture.url }}" class="avatar avatar-sm" alt="{{ post.author.username }}">
+                  {% else %}
+                  <div class="avatar avatar-sm d-flex align-items-center justify-content-center" style="background:linear-gradient(135deg,#6366f1,#8b5cf6);"><span class="text-white fw-bold small">{{ post.author.username|first|upper }}</span></div>
+                  {% endif %}
+                  <span class="small fw-semibold" style="color:var(--text);">{{ post.author.username }}</span>
+                </a>
+                <span class="text-muted small ms-auto">
+                  <i class="fas fa-eye me-1"></i>{{ post.views }}
+                  &nbsp;<i class="fas fa-heart text-danger me-1"></i>{{ post.likes.count }}
+                </span>
+              </div>
+              <div class="mt-2">
+                <small class="text-muted"><i class="fas fa-clock me-1"></i>{{ post.reading_time }} min · {{ post.created_at|date:"M d, Y" }}</small>
+              </div>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+
+      <!-- PAGINATION -->
+      {% if posts.has_other_pages %}
+      <nav class="mt-5 d-flex justify-content-center">
+        <ul class="pagination gap-1">
+          {% if posts.has_previous %}
+          <li class="page-item"><a class="page-link" href="?{% if search_query %}q={{ search_query }}&{% endif %}page={{ posts.previous_page_number }}" style="border-radius:10px;">&laquo;</a></li>
+          {% endif %}
+          {% for num in posts.paginator.page_range %}
+          <li class="page-item {% if posts.number == num %}active{% endif %}">
+            <a class="page-link" href="?{% if search_query %}q={{ search_query }}&{% endif %}page={{ num }}" style="border-radius:10px;">{{ num }}</a>
+          </li>
+          {% endfor %}
+          {% if posts.has_next %}
+          <li class="page-item"><a class="page-link" href="?{% if search_query %}q={{ search_query }}&{% endif %}page={{ posts.next_page_number }}" style="border-radius:10px;">&raquo;</a></li>
+          {% endif %}
+        </ul>
+      </nav>
+      {% endif %}
+
+      {% else %}
+      <div class="text-center py-5">
+        <div style="font-size:4rem;opacity:0.3;">📝</div>
+        <h4 class="text-muted mt-3">No posts found</h4>
+        <p class="text-muted">Try a different search or filter</p>
+        {% if user.is_authenticated %}
+        <a href="{% url 'create-post' %}" class="btn btn-primary mt-2">Write the first post</a>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- SIDEBAR -->
+    <div class="col-lg-4">
+      <!-- Popular Posts -->
+      <div class="sidebar-card">
+        <div class="sidebar-title"><i class="fas fa-fire text-danger me-2"></i>Trending Posts</div>
+        {% for post in popular_posts %}
+        <div class="popular-post">
+          {% if post.featured_image %}
+          <img src="{{ post.featured_image.url }}" class="popular-post-img" alt="">
+          {% else %}
+          <div class="popular-post-img d-flex align-items-center justify-content-center" style="background:linear-gradient(135deg,#6366f1,#8b5cf6);border-radius:8px;">
+            <i class="fas fa-newspaper text-white small"></i>
+          </div>
+          {% endif %}
+          <div class="flex-grow-1">
+            <a href="{% url 'post-detail' post.slug %}" class="popular-post-title">{{ post.title|truncatechars:50 }}</a>
+            <div class="view-count mt-1"><i class="fas fa-eye"></i>{{ post.views }} views</div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+
+      <!-- Categories -->
+      <div class="sidebar-card">
+        <div class="sidebar-title"><i class="fas fa-folder text-primary me-2"></i>Categories</div>
+        {% for cat in categories %}
+        <a href="{% url 'category-posts' cat.slug %}" class="d-flex justify-content-between align-items-center py-2 text-decoration-none" style="border-bottom:1px solid var(--border);color:var(--text);">
+          <span class="small fw-500">{{ cat.name }}</span>
+          <span class="badge" style="background:var(--bg-secondary);color:var(--primary);border-radius:20px;">{{ cat.post_count }}</span>
+        </a>
+        {% endfor %}
+      </div>
+
+      <!-- Popular Tags -->
+      <div class="sidebar-card">
+        <div class="sidebar-title"><i class="fas fa-tags text-success me-2"></i>Popular Tags</div>
+        <div class="d-flex flex-wrap gap-2">
+          {% for tag in all_tags %}
+          <a href="{% url 'tag-posts' tag.slug %}" class="badge-tag text-decoration-none" style="color:var(--primary);">#{{ tag.name }}</a>
+          {% endfor %}
+        </div>
+      </div>
+
+      {% if not user.is_authenticated %}
+      <div class="sidebar-card text-center" style="background:linear-gradient(135deg,#6366f1,#8b5cf6);border:none;">
+        <div class="text-white">
+          <div style="font-size:2.5rem;">✍️</div>
+          <h5 class="mt-2 mb-1">Start Writing Today</h5>
+          <p class="small opacity-75">Join thousands of writers</p>
+          <a href="{% url 'register' %}" class="btn btn-light btn-sm fw-bold mt-1">Create Account</a>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

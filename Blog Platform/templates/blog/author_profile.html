@@ -1,0 +1,189 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ author.username }}'s Profile - BlogHub{% endblock %}
+
+{% block content %}
+<div class="container">
+    <!-- Profile Header -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body p-5">
+            <div class="row align-items-center">
+                <div class="col-md-3 text-center">
+                    {% if author.profile.profile_picture %}
+                    <img src="{{ author.profile.profile_picture.url }}" class="rounded-circle img-fluid" alt="{{ author.username }}" style="max-width: 150px;">
+                    {% else %}
+                    <i class="fas fa-user-circle fa-7x text-muted"></i>
+                    {% endif %}
+                </div>
+                <div class="col-md-9">
+                    <h2>{{ author.get_full_name|default:author.username }}</h2>
+                    <p class="text-muted">@{{ author.username }}</p>
+                    
+                    {% if author.profile.bio %}
+                    <p>{{ author.profile.bio }}</p>
+                    {% endif %}
+                    
+                    <div class="mb-3">
+                        <span class="badge bg-primary me-2">
+                            <i class="fas fa-newspaper"></i> {{ total_posts }} Posts
+                        </span>
+                        <span class="badge bg-info me-2">
+                            <i class="fas fa-eye"></i> {{ total_views }} Views
+                        </span>
+                        <a href="{% url 'followers-list' author.username %}" class="badge bg-success me-2 text-decoration-none">
+                            <i class="fas fa-users"></i> {{ followers_count }} Followers
+                        </a>
+                        <a href="{% url 'following-list' author.username %}" class="badge bg-secondary text-decoration-none">
+                            <i class="fas fa-user-friends"></i> {{ following_count }} Following
+                        </a>
+                    </div>
+                    
+                    <div class="social-links">
+                        {% if author.profile.website %}
+                        <a href="{{ author.profile.website }}" target="_blank" class="btn btn-sm btn-outline-primary me-2">
+                            <i class="fas fa-globe"></i> Website
+                        </a>
+                        {% endif %}
+                        {% if author.profile.twitter %}
+                        <a href="https://twitter.com/{{ author.profile.twitter }}" target="_blank" class="btn btn-sm btn-outline-info me-2">
+                            <i class="fab fa-twitter"></i> Twitter
+                        </a>
+                        {% endif %}
+                        {% if author.profile.github %}
+                        <a href="https://github.com/{{ author.profile.github }}" target="_blank" class="btn btn-sm btn-outline-dark me-2">
+                            <i class="fab fa-github"></i> GitHub
+                        </a>
+                        {% endif %}
+                        {% if author.profile.linkedin %}
+                        <a href="https://linkedin.com/in/{{ author.profile.linkedin }}" target="_blank" class="btn btn-sm btn-outline-primary">
+                            <i class="fab fa-linkedin"></i> LinkedIn
+                        </a>
+                        {% endif %}
+                    </div>
+                    
+                    {% if user == author %}
+                    <div class="mt-3">
+                        <a href="{% url 'profile-edit' %}" class="btn btn-primary">
+                            <i class="fas fa-edit"></i> Edit Profile
+                        </a>
+                    </div>
+                    {% elif user.is_authenticated %}
+                    <div class="mt-3">
+                        <button class="btn {% if is_following %}btn-secondary{% else %}btn-primary{% endif %}" id="follow-btn" data-username="{{ author.username }}">
+                            <i class="fas fa-user-{% if is_following %}minus{% else %}plus{% endif %}"></i>
+                            <span id="follow-text">
+                                {% if is_following %}
+                                    {% if follow_status == 'pending' %}Requested{% else %}Following{% endif %}
+                                {% else %}
+                                    Follow
+                                {% endif %}
+                            </span>
+                        </button>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Posts by Author -->
+    <h3 class="mb-4">Posts by {{ author.username }}</h3>
+    <div class="row row-cols-1 row-cols-md-3 g-4">
+        {% for post in posts %}
+        <div class="col">
+            <div class="card post-card shadow-sm h-100">
+                {% if post.featured_image %}
+                <img src="{{ post.featured_image.url }}" class="card-img-top post-card-img" alt="{{ post.title }}">
+                {% else %}
+                <div class="post-card-img bg-gradient d-flex align-items-center justify-content-center" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+                    <i class="fas fa-blog fa-3x text-white"></i>
+                </div>
+                {% endif %}
+                <div class="card-body">
+                    <h5 class="card-title">
+                        <a href="{% url 'post-detail' post.slug %}" class="text-decoration-none text-dark">
+                            {{ post.title }}
+                        </a>
+                    </h5>
+                    <p class="card-text text-muted">{{ post.excerpt|truncatewords:15 }}</p>
+                    <small class="text-muted">
+                        <i class="fas fa-calendar"></i> {{ post.created_at|date:"M d, Y" }}
+                        <i class="fas fa-eye ms-2"></i> {{ post.views }}
+                    </small>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <div class="col-12">
+            <p class="text-muted">No posts yet.</p>
+        </div>
+        {% endfor %}
+    </div>
+    
+    <!-- Pagination -->
+    {% if posts.has_other_pages %}
+    <nav aria-label="Page navigation" class="mt-5">
+        <ul class="pagination justify-content-center">
+            {% if posts.has_previous %}
+            <li class="page-item">
+                <a class="page-link" href="?page={{ posts.previous_page_number }}">Previous</a>
+            </li>
+            {% endif %}
+            
+            <li class="page-item active">
+                <span class="page-link">{{ posts.number }} / {{ posts.paginator.num_pages }}</span>
+            </li>
+            
+            {% if posts.has_next %}
+            <li class="page-item">
+                <a class="page-link" href="?page={{ posts.next_page_number }}">Next</a>
+            </li>
+            {% endif %}
+        </ul>
+    </nav>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.getElementById('follow-btn')?.addEventListener('click', async function() {
+    const username = this.dataset.username;
+    const csrftoken = '{{ csrf_token }}';
+    
+    try {
+        const response = await fetch(`/user/${username}/follow/`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': csrftoken,
+                'Content-Type': 'application/json'
+            }
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok) {
+            if (data.status === 'requested') {
+                this.classList.remove('btn-primary');
+                this.classList.add('btn-warning');
+                this.innerHTML = '<i class="fas fa-clock"></i> <span>Requested</span>';
+            } else if (data.status === 'followed') {
+                this.classList.remove('btn-primary');
+                this.classList.add('btn-secondary');
+                this.innerHTML = '<i class="fas fa-user-minus"></i> <span>Following</span>';
+            } else {
+                this.classList.remove('btn-secondary', 'btn-warning');
+                this.classList.add('btn-primary');
+                this.innerHTML = '<i class="fas fa-user-plus"></i> <span>Follow</span>';
+            }
+            location.reload();
+        } else {
+            alert(data.error || 'An error occurred');
+        }
+    } catch (error) {
+        console.error('Error:', error);
+        alert('An error occurred');
+    }
+});
+</script>
+{% endblock %}

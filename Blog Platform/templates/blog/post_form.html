@@ -1,0 +1,148 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }} - BlogHub{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <div class="row justify-content-center">
+    <div class="col-lg-8">
+      <div class="card border-0 shadow" style="border-radius:20px;background:var(--bg-card);">
+        <div class="card-body p-4 p-md-5">
+          <h2 class="mb-1" style="font-family:'Playfair Display',serif;">{{ title }}</h2>
+          <p class="text-muted mb-4 small">Share your story with the world</p>
+          
+          <form method="POST" enctype="multipart/form-data" id="postForm">
+            {% csrf_token %}
+            
+            <div class="mb-4">
+              <label class="form-label">Title *</label>
+              {{ form.title }}
+              {% if form.title.errors %}<div class="text-danger small mt-1">{{ form.title.errors }}</div>{% endif %}
+            </div>
+            
+            <div class="mb-4">
+              <label class="form-label">Excerpt</label>
+              {{ form.excerpt }}
+              <small class="text-muted">A short summary shown in previews</small>
+              {% if form.excerpt.errors %}<div class="text-danger small mt-1">{{ form.excerpt.errors }}</div>{% endif %}
+            </div>
+            
+            <div class="mb-4">
+              <label class="form-label">Content *</label>
+              {{ form.content }}
+              {% if form.content.errors %}<div class="text-danger small mt-1">{{ form.content.errors }}</div>{% endif %}
+            </div>
+
+            <div class="row">
+              <div class="col-md-6 mb-4">
+                <label class="form-label">Category</label>
+                {{ form.category }}
+              </div>
+              <div class="col-md-6 mb-4">
+                <label class="form-label">Status</label>
+                {{ form.status }}
+              </div>
+            </div>
+
+            <div class="mb-4">
+              <label class="form-label">Tags</label>
+              <!-- Hidden input that Django form will render but we hide it -->
+              <div style="display:none;">{{ form.tags }}</div>
+              
+              <!-- Custom tag input -->
+              <div class="position-relative" id="tagInputContainer">
+                <div class="tags-input-wrapper" id="tagsWrapper" onclick="document.getElementById('tagInput').focus()">
+                  <div id="tagChips"></div>
+                  <input type="text" id="tagInput" class="tags-input-field" placeholder="Type a tag and press Enter or comma...">
+                </div>
+                <div class="tag-suggestions d-none" id="tagSuggestions"></div>
+              </div>
+              <!-- Hidden field that stores comma-separated tag names for processing -->
+              <input type="hidden" name="tag_input" id="tagInputHidden">
+              <small class="text-muted">Press <kbd>Enter</kbd> or <kbd>,</kbd> to add. Click × to remove.</small>
+            </div>
+
+            <div class="mb-4">
+              <label class="form-label">Featured Image</label>
+              {{ form.featured_image }}
+            </div>
+
+            <div class="d-flex gap-3 flex-wrap">
+              <button type="submit" class="btn btn-primary px-4">
+                <i class="fas fa-save me-2"></i>{{ title }}
+              </button>
+              <a href="{% url 'home' %}" class="btn btn-outline-secondary px-4">
+                <i class="fas fa-times me-2"></i>Cancel
+              </a>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const allTags = [{% for tag in all_tags %}"{{ tag.name }}",{% endfor %}];
+const activeTags = new Set();
+// Pre-load existing tags (edit mode)
+{% if form.instance.pk %}
+{% for tag in form.instance.tags.all %}activeTags.add("{{ tag.name }}");{% endfor %}
+{% endif %}
+renderChips();
+
+const tagInput = document.getElementById('tagInput');
+const suggestions = document.getElementById('tagSuggestions');
+const hidden = document.getElementById('tagInputHidden');
+
+function renderChips() {
+  const chips = document.getElementById('tagChips');
+  chips.innerHTML = '';
+  activeTags.forEach(t => {
+    const chip = document.createElement('span');
+    chip.className = 'tag-chip';
+    chip.innerHTML = `${t}<span class="tag-chip-remove" onclick="removeTag('${t}')">×</span>`;
+    chips.appendChild(chip);
+  });
+  hidden.value = [...activeTags].join(',');
+}
+
+function addTag(name) {
+  const clean = name.trim().toLowerCase().replace(/[^a-z0-9\- ]/g, '');
+  if (clean && !activeTags.has(clean)) {
+    activeTags.add(clean);
+    renderChips();
+  }
+  tagInput.value = '';
+  suggestions.classList.add('d-none');
+}
+
+function removeTag(name) { activeTags.delete(name); renderChips(); }
+
+tagInput.addEventListener('keydown', function(e) {
+  if (e.key === 'Enter' || e.key === ',') {
+    e.preventDefault();
+    if (this.value.trim()) addTag(this.value);
+  } else if (e.key === 'Backspace' && !this.value && activeTags.size > 0) {
+    const last = [...activeTags].pop();
+    removeTag(last);
+  }
+});
+
+tagInput.addEventListener('input', function() {
+  const q = this.value.toLowerCase();
+  if (!q) { suggestions.classList.add('d-none'); return; }
+  const matches = allTags.filter(t => t.toLowerCase().includes(q) && !activeTags.has(t)).slice(0, 8);
+  if (matches.length) {
+    suggestions.innerHTML = matches.map(t => `<div class="tag-suggestion-item" onclick="addTag('${t}')">#${t}</div>`).join('');
+    suggestions.classList.remove('d-none');
+  } else {
+    suggestions.classList.add('d-none');
+  }
+});
+
+document.addEventListener('click', function(e) {
+  if (!document.getElementById('tagInputContainer').contains(e.target)) suggestions.classList.add('d-none');
+});
+</script>
+{% endblock %}
